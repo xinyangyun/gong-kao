@@ -56,15 +56,20 @@ button { cursor: pointer; }
 
 .workspace {
   display: grid;
-  grid-template-columns: 250px minmax(430px, 1fr) minmax(360px, 42vw);
+  grid-template-columns: 250px minmax(480px, 1fr) minmax(340px, 38vw);
   height: calc(100vh - 68px);
+  transition: grid-template-columns .2s ease;
 }
+.workspace.navigator-collapsed { grid-template-columns: 0 minmax(560px, 1fr) minmax(340px, 38vw); }
 .navigator {
   background: var(--surface);
   border-right: 1px solid var(--line);
+  min-width: 0;
   overflow-y: auto;
   padding: 20px 16px;
+  transition: opacity .15s ease, padding .2s ease;
 }
+.navigator-collapsed .navigator { border-right: 0; opacity: 0; overflow: hidden; padding-left: 0; padding-right: 0; pointer-events: none; }
 .nav-heading, .source-heading, .dialog-heading {
   align-items: center;
   display: flex;
@@ -162,6 +167,7 @@ button { cursor: pointer; }
 .flag-button.active { background: var(--amber-soft); border-color: var(--amber); color: var(--amber); }
 .text-button { background: transparent; border: 0; color: var(--danger); }
 .icon-button { background: transparent; border: 0; font-size: 21px; padding: 4px 8px; }
+.navigator-toggle { align-items: center; display: inline-flex; justify-content: center; }
 .link-button { align-items: center; display: inline-flex; min-height: 34px; padding: 6px 11px; text-decoration: none; }
 .mobile-only { display: none; }
 button:disabled { cursor: not-allowed; opacity: .45; }
@@ -194,6 +200,7 @@ textarea:focus { border-color: var(--accent); outline: 2px solid var(--accent-so
 
 @media (max-width: 1150px) {
   .workspace { grid-template-columns: 220px minmax(420px, 1fr); }
+  .workspace.navigator-collapsed { grid-template-columns: 0 minmax(520px, 1fr); }
   .explanation-panel {
     box-shadow: var(--shadow);
     height: calc(100vh - 68px);
@@ -216,6 +223,7 @@ textarea:focus { border-color: var(--accent); outline: 2px solid var(--accent-so
   .timer { min-width: 78px; padding: 8px; }
   .primary-button, .secondary-button { padding: 8px 11px; }
   .workspace { display: block; height: calc(100vh - 62px); }
+  .workspace.navigator-collapsed { display: block; }
   .mobile-only { display: inline-flex; }
   .navigator {
     box-shadow: var(--shadow);

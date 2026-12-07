@@ -1,9 +1,11 @@
 const state = {
   questions: [], current: Number(localStorage.getItem("currentQuestion") || 1),
   answers: {}, flags: new Set(), remaining: 7200, grading: null, timerId: null,
-  explanations: {}, explanationVisible: false
+  explanations: {}, explanationVisible: false,
+  navigatorCollapsed: localStorage.getItem("navigatorCollapsed") === "true"
 };
 const $ = (selector) => document.querySelector(selector);
+const desktopNavigator = window.matchMedia("(min-width: 761px)");
 
 async function api(path, options = {}) {
   const response = await fetch(path, {headers: {"Content-Type": "application/json"}, ...options});
@@ -44,6 +46,32 @@ function renderTimer() {
   const timer = $("#timer");
   timer.textContent = formatTime(state.remaining);
   timer.classList.toggle("urgent", state.remaining <= 600);
+}
+
+function renderNavigatorVisibility() {
+  const navigator = $("#navigator");
+  const collapsed = desktopNavigator.matches && state.navigatorCollapsed;
+  const expanded = desktopNavigator.matches ? !collapsed : navigator.classList.contains("open");
+  $("#workspace").classList.toggle("navigator-collapsed", collapsed);
+  navigator.setAttribute("aria-hidden", String(!expanded));
+  $("#menuButton").setAttribute("aria-expanded", String(expanded));
+  $("#menuButton").setAttribute("aria-label", expanded ? "收起答题卡" : "展开答题卡");
+  if (desktopNavigator.matches) navigator.classList.remove("open");
+}
+
+function toggleNavigator() {
+  if (desktopNavigator.matches) {
+    state.navigatorCollapsed = !state.navigatorCollapsed;
+    localStorage.setItem("navigatorCollapsed", String(state.navigatorCollapsed));
+  } else {
+    $("#navigator").classList.add("open");
+  }
+  renderNavigatorVisibility();
+}
+
+function closeMobileNavigator() {
+  $("#navigator").classList.remove("open");
+  renderNavigatorVisibility();
 }
 
 function buildNavigator() {
@@ -99,7 +127,7 @@ function showQuestion(number) {
   $("#flagButton").classList.toggle("active", flagged);
   $("#flagButton").setAttribute("aria-pressed", String(flagged));
   renderNavigatorState();
-  $("#navigator").classList.remove("open");
+  closeMobileNavigator();
   $(".question-panel").scrollTop = 0;
 }
 
@@ -239,8 +267,9 @@ $("#explanationButton").addEventListener("click", toggleExplanation);
 $("#closeExplanationButton").addEventListener("click", hideExplanation);
 $("#gradeButton").addEventListener("click", grade);
 $("#resetButton").addEventListener("click", resetExam);
-$("#menuButton").addEventListener("click", () => $("#navigator").classList.add("open"));
-$("#closeMenuButton").addEventListener("click", () => $("#navigator").classList.remove("open"));
+$("#menuButton").addEventListener("click", toggleNavigator);
+$("#closeMenuButton").addEventListener("click", closeMobileNavigator);
+desktopNavigator.addEventListener("change", renderNavigatorVisibility);
 document.addEventListener("keydown", (event) => {
   if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
   if ("abcdABCD".includes(event.key)) choose(event.key.toUpperCase());
@@ -248,4 +277,5 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "ArrowRight") showQuestion(state.current + 1);
 });
 window.addEventListener("beforeunload", () => navigator.sendBeacon("/api/timer", new Blob([JSON.stringify({remaining_seconds: state.remaining})], {type: "application/json"})));
+renderNavigatorVisibility();
 init();

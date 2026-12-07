@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>重庆市考行测练习</title>
-  <link rel="stylesheet" href="/static/styles.css?v=20261207-1">
+  <link rel="stylesheet" href="/static/styles.css?v=20261207-2">
 </head>
 <body>
   <header class="topbar">
-    <button class="icon-button mobile-only" id="menuButton" aria-label="打开题目导航" title="题目导航">☰</button>
+    <button class="icon-button navigator-toggle" id="menuButton" aria-label="收起答题卡" aria-controls="navigator" aria-expanded="true" title="收起或展开答题卡">☰</button>
     <div class="brand">
       <strong>重庆市考行测</strong>
       <span>2025 年真题 · 120 题</span>
@@ -21,7 +21,7 @@
     </div>
   </header>
 
-  <div class="workspace">
+  <div class="workspace" id="workspace">
     <aside class="navigator" id="navigator">
       <div class="nav-heading">
         <strong>答题卡</strong>
@@ -87,6 +87,6 @@
     </form>
   </dialog>
 
-  <script src="/static/app.js?v=20261207-1" defer></script>
+  <script src="/static/app.js?v=20261207-2" defer></script>
 </body>
 </html>
