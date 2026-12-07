@@ -6,4 +6,5 @@ tmp/
 static/pages/
 data/progress.db
 data/questions.json
+data/explanations.json
 data/answer_key.json

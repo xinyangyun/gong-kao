@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>重庆市考行测练习</title>
-  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/styles.css?v=20261207-1">
 </head>
 <body>
   <header class="topbar">
@@ -16,7 +16,7 @@
     <div class="header-status">
       <div class="progress-copy"><span id="answeredCount">0</span>/120 已答</div>
       <div class="timer" id="timer">02:00:00</div>
-      <button class="secondary-button" id="keyButton">答案管理</button>
+      <a class="secondary-button link-button paper-button" href="/paper.pdf" target="_blank" rel="noopener">原卷对比</a>
       <button class="primary-button" id="gradeButton">交卷</button>
     </div>
   </header>
@@ -41,7 +41,10 @@
           <span id="sectionName">政治理论</span>
           <strong id="questionNumber">第 1 题</strong>
         </div>
-        <button class="flag-button" id="flagButton" aria-pressed="false">标记</button>
+        <div class="question-tools">
+          <button class="flag-button" id="flagButton" aria-pressed="false">标记</button>
+          <button class="secondary-button" id="explanationButton">查看答案解析</button>
+        </div>
       </div>
 
       <article class="question-content">
@@ -56,36 +59,24 @@
       </div>
     </main>
 
-    <aside class="source-panel">
-      <div class="source-heading">
+    <aside class="explanation-panel" id="explanationPanel">
+      <div class="explanation-heading">
         <div>
-          <strong>原卷对照</strong>
-          <span id="pageLabel">第 3 页</span>
+          <strong>答案解析</strong>
+          <span id="explanationQuestion">当前题目</span>
         </div>
-        <a class="secondary-button link-button" href="/paper.pdf" target="_blank" rel="noopener">打开 PDF</a>
+        <button class="icon-button panel-close" id="closeExplanationButton" aria-label="收起答案解析">×</button>
       </div>
-      <iframe id="sourceFrame" title="原试卷页面"></iframe>
+      <div class="explanation-body" id="explanationBody">
+        <div class="explanation-empty">
+          <strong>作答后再核对</strong>
+          <p>点击“查看答案解析”，显示当前题的正确答案和详细说明。</p>
+        </div>
+      </div>
     </aside>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-  <dialog id="keyDialog">
-    <form method="dialog" class="dialog-form" id="keyForm">
-      <div class="dialog-heading">
-        <div>
-          <strong>导入标准答案</strong>
-          <span>支持连续字母，或“1:A 2:B”格式</span>
-        </div>
-        <button class="icon-button" value="cancel" aria-label="关闭">×</button>
-      </div>
-      <textarea id="keyInput" rows="9" placeholder="例如：ABCDABCD...&#10;或：1:A 2:B 3:C"></textarea>
-      <div class="dialog-actions">
-        <button class="secondary-button" value="cancel">取消</button>
-        <button class="primary-button" id="importKeyButton" value="default">导入答案</button>
-      </div>
-    </form>
-  </dialog>
 
   <dialog id="resultDialog">
     <form method="dialog" class="dialog-form result-dialog">
@@ -96,6 +87,6 @@
     </form>
   </dialog>
 
-  <script src="/static/app.js" defer></script>
+  <script src="/static/app.js?v=20261207-1" defer></script>
 </body>
 </html>

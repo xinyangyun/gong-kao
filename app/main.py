@@ -8,10 +8,12 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .importer import PAPER, QUESTIONS, refresh
+from .explanations import EXPLANATIONS, refresh_explanations
+from .importer import QUESTIONS, refresh
 
 ROOT = Path(__file__).resolve().parents[1]
 DB = ROOT / "data" / "progress.db"
+PAPER_PDF = ROOT / "data" / "2025-chongqing-xingce.pdf"
 app = FastAPI(title="行测刷题", version="1.0.0")
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
@@ -33,6 +35,8 @@ def init_db():
 init_db()
 if not QUESTIONS.exists():
     refresh()
+if not EXPLANATIONS.exists():
+    refresh_explanations()
 
 
 class SaveAnswer(BaseModel):
@@ -47,18 +51,34 @@ class SaveTimer(BaseModel):
     remaining_seconds: int = Field(ge=0, le=7200)
 
 
-class ImportKey(BaseModel):
-    answers: dict[int, str]
-
-
 @app.get("/")
 def home():
-    return FileResponse(ROOT / "static" / "index.html")
+    return FileResponse(
+        ROOT / "static" / "index.html",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/paper.pdf")
+def original_paper():
+    return FileResponse(
+        PAPER_PDF,
+        media_type="application/pdf",
+        headers={"Content-Disposition": "inline"},
+    )
 
 
 @app.get("/api/questions")
 def get_questions():
     return json.loads(QUESTIONS.read_text(encoding="utf-8"))
+
+
+@app.get("/api/explanations/{number}")
+def get_explanation(number: int):
+    if not 1 <= number <= 120:
+        raise HTTPException(404, "Question not found")
+    explanations = json.loads(EXPLANATIONS.read_text(encoding="utf-8"))
+    return explanations[number - 1]
 
 
 @app.get("/api/progress")
@@ -104,37 +124,13 @@ def reset():
     return {"reset": True}
 
 
-@app.post("/api/answer-key")
-def import_answer_key(body: ImportKey):
-    clean: dict[int, str] = {}
-    for number, choice in body.answers.items():
-        if not 1 <= int(number) <= 120 or choice not in "ABCD":
-            raise HTTPException(400, "答案格式应为题号: A/B/C/D")
-        clean[int(number)] = choice
-    path = ROOT / "data" / "answer_key.json"
-    path.write_text(json.dumps(clean, ensure_ascii=False, indent=2), encoding="utf-8")
-    return {"imported": len(clean)}
-
-
 @app.get("/api/grade")
 def grade():
-    key_path = ROOT / "data" / "answer_key.json"
-    if not key_path.exists():
-        raise HTTPException(404, "尚未导入标准答案")
-    key = json.loads(key_path.read_text(encoding="utf-8"))
+    explanations = json.loads(EXPLANATIONS.read_text(encoding="utf-8"))
+    key = {str(item["number"]): item["answer"] for item in explanations}
     with connect() as conn:
         answers = {str(row["number"]): row["choice"] for row in conn.execute("SELECT number, choice FROM answers WHERE choice IS NOT NULL")}
     correct = sum(answers.get(number) == answer for number, answer in key.items())
     with connect() as conn:
         conn.execute("UPDATE session SET submitted=1 WHERE id=1")
     return {"correct": correct, "total": len(key), "answered": len(answers), "details": {n: {"given": answers.get(n), "correct": ans, "is_correct": answers.get(n) == ans} for n, ans in key.items()}}
-
-
-@app.get("/paper.pdf")
-def original_pdf():
-    return FileResponse(
-        PAPER,
-        media_type="application/pdf",
-        filename="2025-chongqing-xingce.pdf",
-        content_disposition_type="inline",
-    )

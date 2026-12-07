@@ -1,7 +1,7 @@
 const state = {
   questions: [], current: Number(localStorage.getItem("currentQuestion") || 1),
   answers: {}, flags: new Set(), remaining: 7200, grading: null, timerId: null,
-  sourcePage: null
+  explanations: {}, explanationVisible: false
 };
 const $ = (selector) => document.querySelector(selector);
 
@@ -90,12 +90,8 @@ function showQuestion(number) {
   const question = state.questions[state.current - 1];
   $("#sectionName").textContent = question.section;
   $("#questionNumber").textContent = `第 ${question.number} 题`;
-  $("#questionStem").textContent = question.stem || "请结合右侧原卷页面作答。";
-  $("#pageLabel").textContent = `第 ${question.page} 页`;
-  if (state.sourcePage !== question.page) {
-    $("#sourceFrame").src = `/paper.pdf#page=${question.page}&view=FitH`;
-    state.sourcePage = question.page;
-  }
+  $("#questionStem").textContent = question.stem || "请选择你认为正确的答案。";
+  hideExplanation();
   $("#previousButton").disabled = state.current === 1;
   $("#nextButton").textContent = state.current === 120 ? "交卷" : "下一题";
   renderOptions(question);
@@ -110,7 +106,7 @@ function showQuestion(number) {
 function renderOptions(question) {
   const root = $("#options");
   root.innerHTML = "";
-  const options = question.options.length === 4 ? question.options : "ABCD".split("").map((key) => ({key, text: `选项 ${key}（请查看原卷）`}));
+  const options = question.options.length === 4 ? question.options : "ABCD".split("").map((key) => ({key, text: `选项 ${key}（图形题暂不支持）`}));
   options.forEach((option) => {
     const button = document.createElement("button");
     button.className = "option-button";
@@ -130,6 +126,7 @@ async function choose(choice) {
   try {
     await api(`/api/answers/${state.current}`, {method: "PUT", body: JSON.stringify({choice})});
     $("#saveState").textContent = "进度已保存";
+    if (state.explanationVisible) renderExplanation(state.explanations[state.current]);
   } catch (error) {
     $("#saveState").textContent = "保存失败";
     toast(error.message);
@@ -143,21 +140,49 @@ async function toggleFlag() {
   showQuestion(state.current);
 }
 
-function parseAnswerKey(value) {
-  const numbered = [...value.toUpperCase().matchAll(/(\d{1,3})\s*[:：.、-]?\s*([A-D])/g)];
-  if (numbered.length) return Object.fromEntries(numbered.map((match) => [Number(match[1]), match[2]]));
-  const letters = value.toUpperCase().replace(/[^A-D]/g, "");
-  return Object.fromEntries([...letters].map((letter, index) => [index + 1, letter]));
+function hideExplanation() {
+  state.explanationVisible = false;
+  $("#explanationButton").textContent = "查看答案解析";
+  $("#explanationPanel").classList.remove("open");
+  $("#explanationQuestion").textContent = `第 ${state.current} 题`;
+  $("#explanationBody").innerHTML = `
+    <div class="explanation-empty">
+      <strong>作答后再核对</strong>
+      <p>点击“查看答案解析”，显示当前题的正确答案和详细说明。</p>
+    </div>`;
 }
 
-async function importKey(event) {
-  event.preventDefault();
-  const answers = parseAnswerKey($("#keyInput").value);
-  const count = Object.keys(answers).length;
-  if (!count) return toast("没有识别到答案");
-  await api("/api/answer-key", {method: "POST", body: JSON.stringify({answers})});
-  $("#keyDialog").close();
-  toast(`已导入 ${count} 道标准答案`);
+function renderExplanation(item) {
+  const body = $("#explanationBody");
+  body.innerHTML = "";
+  const summary = document.createElement("div");
+  summary.className = "answer-summary";
+  const answer = document.createElement("strong");
+  answer.textContent = `正确答案：${item.answer}`;
+  const given = document.createElement("span");
+  given.textContent = state.answers[state.current] ? `你的答案：${state.answers[state.current]}` : "你还没有作答";
+  summary.append(answer, given);
+  const copy = document.createElement("p");
+  copy.className = "explanation-copy";
+  copy.textContent = item.explanation;
+  body.append(summary, copy);
+}
+
+async function toggleExplanation() {
+  if (state.explanationVisible) return hideExplanation();
+  try {
+    $("#explanationButton").textContent = "正在加载…";
+    if (!state.explanations[state.current]) {
+      state.explanations[state.current] = await api(`/api/explanations/${state.current}`);
+    }
+    state.explanationVisible = true;
+    $("#explanationButton").textContent = "收起答案解析";
+    $("#explanationPanel").classList.add("open");
+    renderExplanation(state.explanations[state.current]);
+  } catch (error) {
+    $("#explanationButton").textContent = "查看答案解析";
+    toast(error.message);
+  }
 }
 
 async function grade() {
@@ -170,7 +195,6 @@ async function grade() {
     $("#resultDialog").showModal();
   } catch (error) {
     toast(error.message);
-    if (error.message.includes("标准答案")) $("#keyDialog").showModal();
   }
 }
 
@@ -211,9 +235,9 @@ async function init() {
 $("#previousButton").addEventListener("click", () => showQuestion(state.current - 1));
 $("#nextButton").addEventListener("click", () => state.current === 120 ? grade() : showQuestion(state.current + 1));
 $("#flagButton").addEventListener("click", toggleFlag);
-$("#keyButton").addEventListener("click", () => $("#keyDialog").showModal());
+$("#explanationButton").addEventListener("click", toggleExplanation);
+$("#closeExplanationButton").addEventListener("click", hideExplanation);
 $("#gradeButton").addEventListener("click", grade);
-$("#importKeyButton").addEventListener("click", importKey);
 $("#resetButton").addEventListener("click", resetExam);
 $("#menuButton").addEventListener("click", () => $("#navigator").classList.add("open"));
 $("#closeMenuButton").addEventListener("click", () => $("#navigator").classList.remove("open"));
