@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>重庆市考行测练习</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-button mobile-only" id="menuButton" aria-label="打开题目导航" title="题目导航">☰</button>
+    <div class="brand">
+      <strong>重庆市考行测</strong>
+      <span>2025 年真题 · 120 题</span>
+    </div>
+    <div class="header-status">
+      <div class="progress-copy"><span id="answeredCount">0</span>/120 已答</div>
+      <div class="timer" id="timer">02:00:00</div>
+      <button class="secondary-button" id="keyButton">答案管理</button>
+      <button class="primary-button" id="gradeButton">交卷</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="navigator" id="navigator">
+      <div class="nav-heading">
+        <strong>答题卡</strong>
+        <button class="icon-button mobile-only" id="closeMenuButton" aria-label="关闭题目导航">×</button>
+      </div>
+      <div class="legend">
+        <span><i class="dot answered-dot"></i>已答</span>
+        <span><i class="dot flagged-dot"></i>标记</span>
+      </div>
+      <div id="questionGrid"></div>
+      <button class="text-button reset-button" id="resetButton">重新开始</button>
+    </aside>
+
+    <main class="question-panel">
+      <div class="question-meta">
+        <div>
+          <span id="sectionName">政治理论</span>
+          <strong id="questionNumber">第 1 题</strong>
+        </div>
+        <button class="flag-button" id="flagButton" aria-pressed="false">标记</button>
+      </div>
+
+      <article class="question-content">
+        <p class="stem" id="questionStem"></p>
+        <div class="options" id="options"></div>
+      </article>
+
+      <div class="question-actions">
+        <button class="secondary-button" id="previousButton">上一题</button>
+        <span class="save-state" id="saveState">进度已保存</span>
+        <button class="primary-button" id="nextButton">下一题</button>
+      </div>
+    </main>
+
+    <aside class="source-panel">
+      <div class="source-heading">
+        <div>
+          <strong>原卷对照</strong>
+          <span id="pageLabel">第 3 页</span>
+        </div>
+        <a class="secondary-button link-button" href="/paper.pdf" target="_blank" rel="noopener">打开 PDF</a>
+      </div>
+      <iframe id="sourceFrame" title="原试卷页面"></iframe>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="keyDialog">
+    <form method="dialog" class="dialog-form" id="keyForm">
+      <div class="dialog-heading">
+        <div>
+          <strong>导入标准答案</strong>
+          <span>支持连续字母，或“1:A 2:B”格式</span>
+        </div>
+        <button class="icon-button" value="cancel" aria-label="关闭">×</button>
+      </div>
+      <textarea id="keyInput" rows="9" placeholder="例如：ABCDABCD...&#10;或：1:A 2:B 3:C"></textarea>
+      <div class="dialog-actions">
+        <button class="secondary-button" value="cancel">取消</button>
+        <button class="primary-button" id="importKeyButton" value="default">导入答案</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="resultDialog">
+    <form method="dialog" class="dialog-form result-dialog">
+      <div class="score" id="scoreValue">0</div>
+      <strong>答对题数</strong>
+      <p id="scoreSummary"></p>
+      <button class="primary-button" value="default">查看答题结果</button>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
