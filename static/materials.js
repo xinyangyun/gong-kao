@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = {path: "", selectedPath: "", dirty: false, mode: "preview", expandedPaths: new Set()};
+const state = {path: "", selectedPath: "", dirty: false, mode: "preview", expandedPaths: new Set(), draggedPath: ""};
 const recentMaterialsKey = "recentMaterials";
 const fence = String.fromCharCode(96).repeat(3);
 
@@ -130,6 +130,7 @@ function buildTree(entries, container, depth = 0) {
     const row = document.createElement("button");
     row.type = "button";
     row.className = "tree-row";
+    row.draggable = entry.type === "file";
     row.style.paddingLeft = (8 + depth * 14) + "px";
     row.title = entry.path;
     row.setAttribute("aria-current", entry.path === state.selectedPath ? "page" : "false");
@@ -142,6 +143,44 @@ function buildTree(entries, container, depth = 0) {
     label.className = "tree-label";
     label.textContent = entry.name;
     row.append(marker, label);
+    if (entry.type === "file") {
+      row.addEventListener("dragstart", (event) => {
+        state.draggedPath = entry.path;
+        event.dataTransfer.setData("text/plain", entry.path);
+        event.dataTransfer.effectAllowed = "move";
+        row.classList.add("dragging");
+      });
+      row.addEventListener("dragend", () => {
+        state.draggedPath = "";
+        row.classList.remove("dragging", "drag-over-before", "drag-over-after");
+        document.querySelectorAll(".tree-row.drag-over-before, .tree-row.drag-over-after").forEach((element) => {
+          element.classList.remove("drag-over-before", "drag-over-after");
+        });
+      });
+      row.addEventListener("dragover", (event) => {
+        const sourcePath = state.draggedPath;
+        const sourceParent = sourcePath.includes("/") ? sourcePath.slice(0, sourcePath.lastIndexOf("/")) : "";
+        const targetParent = entry.path.includes("/") ? entry.path.slice(0, entry.path.lastIndexOf("/")) : "";
+        if (!sourcePath || sourceParent !== targetParent || sourcePath === entry.path) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        const placement = event.clientY < row.getBoundingClientRect().top + row.offsetHeight / 2 ? "before" : "after";
+        row.classList.toggle("drag-over-before", placement === "before");
+        row.classList.toggle("drag-over-after", placement === "after");
+      });
+      row.addEventListener("dragleave", () => row.classList.remove("drag-over-before", "drag-over-after"));
+      row.addEventListener("drop", (event) => {
+        const sourcePath = state.draggedPath || event.dataTransfer.getData("text/plain");
+        if (!sourcePath || sourcePath === entry.path) return;
+        event.preventDefault();
+        const placement = row.classList.contains("drag-over-after") ? "after" : "before";
+        state.draggedPath = "";
+        row.classList.remove("drag-over-before", "drag-over-after");
+        reorderFile(sourcePath, entry.path, placement);
+      });
+    }
+    const actions = document.createElement("div");
+    actions.className = "tree-actions";
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "tree-delete";
@@ -152,7 +191,8 @@ function buildTree(entries, container, depth = 0) {
       event.stopPropagation();
       deleteEntry(entry);
     });
-    item.append(row, remove);
+    actions.appendChild(remove);
+    item.append(row, actions);
     container.appendChild(item);
     if (entry.type === "folder") {
       const children = document.createElement("div");
@@ -213,6 +253,18 @@ async function openDocument(path) {
     renderMarkdown(document.content);
     setDirty(false);
     setMode("preview");
+    await loadTree();
+  } catch (error) {
+    window.alert(error.message);
+  }
+}
+
+async function reorderFile(path, targetPath, placement) {
+  try {
+    await api("/api/materials/reorder", {
+      method: "POST",
+      body: JSON.stringify({path, target_path: targetPath, placement})
+    });
     await loadTree();
   } catch (error) {
     window.alert(error.message);

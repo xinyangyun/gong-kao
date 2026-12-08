@@ -6,7 +6,7 @@ import tempfile
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -99,6 +99,12 @@ class MaterialDelete(BaseModel):
     path: str
 
 
+class MaterialReorder(BaseModel):
+    path: str
+    target_path: str
+    placement: Literal["before", "after"]
+
+
 @app.get("/")
 def home():
     return FileResponse(ROOT / "static" / "index.html", headers={"Cache-Control": "no-store"})
@@ -115,6 +121,7 @@ def materials_page():
 
 
 MATERIALS_ROOT = ROOT / "data" / "materials"
+MATERIALS_ORDER_FILE = ".materials-order.json"
 
 
 def _material_path(relative_path: str = "") -> Path:
@@ -139,23 +146,38 @@ def _material_name(name: str, is_file: bool = False) -> str:
     return name + ".md" if is_file else name
 
 
-def _material_tree(folder: Path, relative: str = ""):
+def _material_tree(folder: Path, relative: str = "", order_data=None):
+    if order_data is None:
+        order_data = {}
     entries = []
     for item in folder.iterdir():
         if item.is_symlink():
             continue
         path = f"{relative}/{item.name}".strip("/")
         if item.is_dir():
-            entries.append({"name": item.name, "path": path, "type": "folder", "children": _material_tree(item, path)})
+            entries.append({"name": item.name, "path": path, "type": "folder", "children": _material_tree(item, path, order_data)})
         elif item.is_file() and item.suffix.lower() == ".md":
             entries.append({"name": item.name, "path": path, "type": "file"})
-    return sorted(entries, key=lambda entry: (entry["type"] != "folder", entry["name"].lower()))
+    folders = sorted((entry for entry in entries if entry["type"] == "folder"), key=lambda entry: entry["name"].lower())
+    order = order_data.get(relative, [])
+    file_names = sorted((entry["name"] for entry in entries if entry["type"] == "file"), key=str.lower)
+    ordered_names = [name for name in order if name in file_names]
+    ordered_names.extend(name for name in file_names if name not in ordered_names)
+    file_by_name = {entry["name"]: entry for entry in entries if entry["type"] == "file"}
+    files = [file_by_name[name] for name in ordered_names]
+    return folders + files
 
 
 @app.get("/api/materials/tree")
 def get_material_tree():
     MATERIALS_ROOT.mkdir(parents=True, exist_ok=True)
-    return _material_tree(MATERIALS_ROOT)
+    try:
+        order_data = json.loads((MATERIALS_ROOT / MATERIALS_ORDER_FILE).read_text(encoding="utf-8"))
+        if not isinstance(order_data, dict):
+            order_data = {}
+    except (FileNotFoundError, json.JSONDecodeError):
+        order_data = {}
+    return _material_tree(MATERIALS_ROOT, order_data=order_data)
 
 
 @app.post("/api/materials/folders")
@@ -188,6 +210,52 @@ def create_material_file(body: MaterialLocation):
     return {"path": target.relative_to(MATERIALS_ROOT.resolve()).as_posix(), "type": "file"}
 
 
+@app.post("/api/materials/reorder")
+def reorder_material_file(body: MaterialReorder):
+    paths = []
+    root = MATERIALS_ROOT.resolve()
+    for relative_path in (body.path, body.target_path):
+        parts = [part for part in relative_path.split("/") if part]
+        if not parts or "\\" in relative_path or any(part in {".", ".."} for part in parts):
+            raise HTTPException(400, "资料路径无效")
+        current = root
+        for part in parts:
+            current = current / part
+            if current.is_symlink():
+                raise HTTPException(400, "不支持操作符号链接")
+        paths.append(_material_path(relative_path))
+    source, target = paths
+    if source.parent != target.parent:
+        raise HTTPException(400, "只能在同一文件夹内调整顺序")
+    if any(not item.is_file() or item.suffix.lower() != ".md" for item in paths):
+        raise HTTPException(404, "Markdown 文件不存在")
+    if source == target:
+        return {"moved": False, "path": body.path}
+
+    parent = source.parent
+    parent_relative = "" if parent == root else parent.relative_to(root).as_posix()
+    try:
+        order_data = json.loads((root / MATERIALS_ORDER_FILE).read_text(encoding="utf-8"))
+        if not isinstance(order_data, dict):
+            order_data = {}
+    except (FileNotFoundError, json.JSONDecodeError):
+        order_data = {}
+    names = sorted(
+        (item.name for item in parent.iterdir() if not item.is_symlink() and item.is_file() and item.suffix.lower() == ".md"),
+        key=str.lower,
+    )
+    saved_order = order_data.get(parent_relative, [])
+    ordered_names = [name for name in saved_order if name in names]
+    ordered_names.extend(name for name in names if name not in ordered_names)
+    ordered_names.remove(source.name)
+    target_index = ordered_names.index(target.name)
+    insert_index = target_index + (body.placement == "after")
+    ordered_names.insert(insert_index, source.name)
+    order_data[parent_relative] = ordered_names
+    (root / MATERIALS_ORDER_FILE).write_text(json.dumps(order_data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"moved": True, "path": body.path}
+
+
 @app.delete("/api/materials/entry")
 def delete_material_entry(body: MaterialDelete):
     parts = [part for part in body.path.split("/") if part]
@@ -205,12 +273,25 @@ def delete_material_entry(body: MaterialDelete):
         raise HTTPException(400, "不能删除根目录")
     if not target.exists():
         raise HTTPException(404, "资料不存在")
-    if target.is_dir():
+    was_directory = target.is_dir()
+    if was_directory:
         shutil.rmtree(target)
     elif target.is_file() and target.suffix.lower() == ".md":
         target.unlink()
     else:
         raise HTTPException(400, "仅支持删除 Markdown 文件或文件夹")
+    try:
+        order_data = json.loads((root / MATERIALS_ORDER_FILE).read_text(encoding="utf-8"))
+        if isinstance(order_data, dict):
+            removed_path = candidate.relative_to(root).as_posix()
+            if was_directory:
+                order_data = {key: value for key, value in order_data.items() if key != removed_path and not key.startswith(removed_path + "/")}
+            else:
+                parent_relative = "" if candidate.parent == root else candidate.parent.relative_to(root).as_posix()
+                order_data[parent_relative] = [name for name in order_data.get(parent_relative, []) if name != candidate.name]
+            (root / MATERIALS_ORDER_FILE).write_text(json.dumps(order_data, ensure_ascii=False, indent=2), encoding="utf-8")
+    except (FileNotFoundError, json.JSONDecodeError):
+        pass
     return {"deleted": True, "path": candidate.relative_to(root).as_posix()}
 
 

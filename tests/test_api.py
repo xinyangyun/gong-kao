@@ -80,6 +80,7 @@ class ApiTests(unittest.TestCase):
         self.assertIn('id="editSaveButton"', page.text)
         self.assertIn('id="materialsEmptyState"', page.text)
         self.assertIn('id="materialsRecentList"', page.text)
+        self.assertNotIn('class="brand" href="/"', page.text)
         self.assertIn("编辑", page.text)
         self.assertNotIn('class="editor-grid"', page.text)
         materials_script = (main.ROOT / "static" / "materials.js").read_text(encoding="utf-8")
@@ -116,6 +117,22 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(deleted_folder.status_code, 200)
         self.assertFalse(folder_exists)
         self.assertEqual(tree.json(), [])
+
+    def test_material_files_can_be_drag_reordered_within_same_folder(self):
+        with tempfile.TemporaryDirectory() as temp_dir, patch.object(main, "MATERIALS_ROOT", Path(temp_dir) / "materials"):
+            with TestClient(app) as client:
+                first = client.post("/api/materials/files", json={"path": "", "name": "a-file"}).json()["path"]
+                second = client.post("/api/materials/files", json={"path": "", "name": "b-file"}).json()["path"]
+                third = client.post("/api/materials/files", json={"path": "", "name": "c-file"}).json()["path"]
+                moved = client.post("/api/materials/reorder", json={"path": third, "target_path": first, "placement": "before"})
+                tree = client.get("/api/materials/tree").json()
+                folder = client.post("/api/materials/folders", json={"path": "", "name": "folder"}).json()["path"]
+                nested = client.post("/api/materials/files", json={"path": folder, "name": "nested"}).json()["path"]
+                cross_folder = client.post("/api/materials/reorder", json={"path": nested, "target_path": first, "placement": "after"})
+
+        self.assertEqual(moved.status_code, 200)
+        self.assertEqual([entry["path"] for entry in tree], [third, first, second])
+        self.assertEqual(cross_folder.status_code, 400)
 
     def test_answer_progress_is_isolated_by_exam_id(self):
         with tempfile.TemporaryDirectory() as temp_dir, patch.object(main, "DB", Path(temp_dir) / "test.db"):
