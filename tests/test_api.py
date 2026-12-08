@@ -60,6 +60,29 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(exams.status_code, 200)
         self.assertTrue(any(exam["id"] == "default" for exam in exams.json()))
 
+    def test_materials_page_and_markdown_file_workflow(self):
+        with tempfile.TemporaryDirectory() as temp_dir, patch.object(main, "MATERIALS_ROOT", Path(temp_dir) / "materials"):
+            with TestClient(app) as client:
+                page = client.get("/materials")
+                folder = client.post("/api/materials/folders", json={"path": "", "name": "政治理论"})
+                duplicate_folder = client.post("/api/materials/folders", json={"path": "", "name": "政治理论"})
+                created = client.post("/api/materials/files", json={"path": "政治理论", "name": "重点整理"})
+                saved = client.put("/api/materials/document", json={"path": created.json()["path"], "content": "# 重点\n\n复习内容"})
+                document = client.get("/api/materials/document", params={"path": created.json()["path"]})
+                tree = client.get("/api/materials/tree")
+                traversal = client.get("/api/materials/document", params={"path": "../outside.md"})
+
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("复习资料", page.text)
+        self.assertEqual(folder.status_code, 200)
+        self.assertEqual(duplicate_folder.status_code, 409)
+        self.assertEqual(created.status_code, 200)
+        self.assertEqual(created.json()["path"], "政治理论/重点整理.md")
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(document.json()["content"], "# 重点\n\n复习内容")
+        self.assertEqual(tree.json()[0]["children"][0]["path"], "政治理论/重点整理.md")
+        self.assertEqual(traversal.status_code, 400)
+
     def test_answer_progress_is_isolated_by_exam_id(self):
         with tempfile.TemporaryDirectory() as temp_dir, patch.object(main, "DB", Path(temp_dir) / "test.db"):
             main.init_db()

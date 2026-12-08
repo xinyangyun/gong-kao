@@ -85,6 +85,16 @@ class SaveTimer(BaseModel):
     remaining_seconds: int = Field(ge=0, le=7200)
 
 
+class MaterialLocation(BaseModel):
+    path: str = ""
+    name: str
+
+
+class MaterialDocument(BaseModel):
+    path: str
+    content: str
+
+
 @app.get("/")
 def home():
     return FileResponse(ROOT / "static" / "index.html", headers={"Cache-Control": "no-store"})
@@ -93,6 +103,102 @@ def home():
 @app.get("/admin")
 def admin():
     return FileResponse(ROOT / "static" / "admin.html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/materials")
+def materials_page():
+    return FileResponse(ROOT / "static" / "materials.html", headers={"Cache-Control": "no-store"})
+
+
+MATERIALS_ROOT = ROOT / "data" / "materials"
+
+
+def _material_path(relative_path: str = "") -> Path:
+    if "\\" in relative_path or Path(relative_path).is_absolute():
+        raise HTTPException(400, "资料路径无效")
+    parts = [part for part in relative_path.split("/") if part]
+    if any(part in {".", ".."} for part in parts):
+        raise HTTPException(400, "资料路径无效")
+    root = MATERIALS_ROOT.resolve()
+    target = (root / Path(*parts)).resolve()
+    if target != root and root not in target.parents:
+        raise HTTPException(400, "资料路径无效")
+    return target
+
+
+def _material_name(name: str, is_file: bool = False) -> str:
+    name = name.strip()
+    if is_file and name.lower().endswith(".md"):
+        name = name[:-3].strip()
+    if not name or name in {".", ".."} or any(char in name for char in ("/", "\\", "\0")):
+        raise HTTPException(400, "名称不能为空，也不能包含路径分隔符")
+    return name + ".md" if is_file else name
+
+
+def _material_tree(folder: Path, relative: str = ""):
+    entries = []
+    for item in folder.iterdir():
+        if item.is_symlink():
+            continue
+        path = f"{relative}/{item.name}".strip("/")
+        if item.is_dir():
+            entries.append({"name": item.name, "path": path, "type": "folder", "children": _material_tree(item, path)})
+        elif item.is_file() and item.suffix.lower() == ".md":
+            entries.append({"name": item.name, "path": path, "type": "file"})
+    return sorted(entries, key=lambda entry: (entry["type"] != "folder", entry["name"].lower()))
+
+
+@app.get("/api/materials/tree")
+def get_material_tree():
+    MATERIALS_ROOT.mkdir(parents=True, exist_ok=True)
+    return _material_tree(MATERIALS_ROOT)
+
+
+@app.post("/api/materials/folders")
+def create_material_folder(body: MaterialLocation):
+    MATERIALS_ROOT.mkdir(parents=True, exist_ok=True)
+    parent = _material_path(body.path)
+    if not parent.is_dir():
+        raise HTTPException(404, "上级目录不存在")
+    target = parent / _material_name(body.name)
+    try:
+        target.mkdir()
+    except FileExistsError as error:
+        raise HTTPException(409, "同名文件或文件夹已存在") from error
+    return {"path": target.relative_to(MATERIALS_ROOT.resolve()).as_posix(), "type": "folder"}
+
+
+@app.post("/api/materials/files")
+def create_material_file(body: MaterialLocation):
+    MATERIALS_ROOT.mkdir(parents=True, exist_ok=True)
+    parent = _material_path(body.path)
+    if not parent.is_dir():
+        raise HTTPException(404, "上级目录不存在")
+    name = _material_name(body.name, is_file=True)
+    target = parent / name
+    try:
+        with target.open("x", encoding="utf-8") as stream:
+            stream.write(f"# {name[:-3]}\n\n")
+    except FileExistsError as error:
+        raise HTTPException(409, "同名文件或文件夹已存在") from error
+    return {"path": target.relative_to(MATERIALS_ROOT.resolve()).as_posix(), "type": "file"}
+
+
+@app.get("/api/materials/document")
+def get_material_document(path: str):
+    target = _material_path(path)
+    if target.suffix.lower() != ".md" or not target.is_file():
+        raise HTTPException(404, "Markdown 文件不存在")
+    return {"path": path, "content": target.read_text(encoding="utf-8")}
+
+
+@app.put("/api/materials/document")
+def save_material_document(body: MaterialDocument):
+    target = _material_path(body.path)
+    if target.suffix.lower() != ".md" or not target.is_file():
+        raise HTTPException(404, "Markdown 文件不存在")
+    target.write_text(body.content, encoding="utf-8")
+    return {"saved": True}
 
 
 @app.get("/paper.pdf")

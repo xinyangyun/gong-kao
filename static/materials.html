@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>复习资料</title>
+  <link rel="stylesheet" href="/static/admin.css?v=20261208-4">
+  <link rel="stylesheet" href="/static/materials.css?v=20261208-1">
+</head>
+<body class="materials-page">
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="brand" href="/">行测题库</a>
+      <nav class="topnav" aria-label="管理导航">
+        <a class="topnav-link" href="/admin">考试管理</a>
+        <a class="topnav-link active" href="/materials">复习资料</a>
+      </nav>
+    </div>
+    <a class="back-link" href="/admin">返回管理</a>
+  </header>
+  <main class="materials-layout">
+    <aside class="materials-sidebar">
+      <div class="sidebar-heading">
+        <strong>资料目录</strong>
+        <div class="sidebar-actions">
+          <button class="small-action" id="newFolderButton" type="button">新建文件夹</button>
+          <button class="small-action" id="newFileButton" type="button">新建 Markdown</button>
+        </div>
+      </div>
+      <div class="current-folder" id="currentFolder">/ 根目录</div>
+      <nav class="materials-tree" id="materialsTree" aria-label="资料目录">
+        <div class="tree-empty">正在加载资料…</div>
+      </nav>
+    </aside>
+    <section class="document-area">
+      <div class="document-toolbar">
+        <div class="document-label">
+          <strong id="documentName">未选择文件</strong>
+          <span id="saveStatus" role="status"></span>
+        </div>
+        <button class="primary-button" id="saveButton" type="button" disabled>保存</button>
+      </div>
+      <div class="editor-grid">
+        <div class="editor-pane">
+          <label class="pane-label" for="markdownEditor">Markdown</label>
+          <textarea id="markdownEditor" spellcheck="false" placeholder="从左侧打开或新建一个 Markdown 文件" disabled></textarea>
+        </div>
+        <div class="preview-pane">
+          <div class="pane-label">预览</div>
+          <article class="markdown-preview" id="markdownPreview"></article>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="/static/materials.js?v=20261208-1" defer></script>
+</body>
+</html>

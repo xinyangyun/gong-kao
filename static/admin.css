@@ -14,6 +14,10 @@ body { background: var(--paper); color: var(--ink); font: 15px/1.5 -apple-system
 .topbar { align-items: center; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; height: 64px; justify-content: space-between; padding: 0 max(22px, calc((100vw - 1120px) / 2)); }
 .brand { color: var(--ink); font-size: 17px; font-weight: 700; text-decoration: none; }
 .brand span { color: var(--muted); font-size: 13px; font-weight: 400; margin-left: 8px; }
+.topbar-left { align-items: center; display: flex; gap: 28px; }
+.topnav { align-items: center; align-self: stretch; display: flex; gap: 20px; }
+.topnav-link { align-items: center; border-bottom: 2px solid transparent; color: var(--muted); display: inline-flex; font-size: 14px; text-decoration: none; }
+.topnav-link.active { border-bottom-color: var(--accent); color: var(--accent); font-weight: 650; }
 .back-link { color: var(--accent); text-decoration: none; }
 .page { margin: 0 auto; max-width: 1120px; padding: 36px 24px 80px; }
 .page-heading { align-items: center; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; padding-bottom: 22px; }
@@ -47,6 +51,9 @@ td.actions-cell { white-space: nowrap; }
 td.empty { color: var(--muted); font-weight: 400; text-align: center; }
 @media (max-width: 620px) {
   .topbar { padding: 0 16px; }
+  .topbar-left { gap: 14px; }
+  .topnav { gap: 10px; }
+  .topnav-link, .back-link { font-size: 13px; }
   .page { padding: 26px 16px 60px; }
   .page-heading { align-items: flex-start; gap: 12px; }
   h1 { font-size: 22px; }
