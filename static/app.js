@@ -171,6 +171,9 @@ async function toggleFlag() {
 function hideExplanation() {
   state.explanationVisible = false;
   $("#explanationButton").textContent = "查看答案解析";
+  $("#explanationButton").setAttribute("aria-expanded", "false");
+  $("#explanationPanel").setAttribute("aria-hidden", "true");
+  $("#workspace").classList.remove("explanation-open");
   $("#explanationPanel").classList.remove("open");
   $("#explanationQuestion").textContent = `第 ${state.current} 题`;
   $("#explanationBody").innerHTML = `
@@ -205,6 +208,9 @@ async function toggleExplanation() {
     }
     state.explanationVisible = true;
     $("#explanationButton").textContent = "收起答案解析";
+    $("#explanationButton").setAttribute("aria-expanded", "true");
+    $("#explanationPanel").setAttribute("aria-hidden", "false");
+    $("#workspace").classList.add("explanation-open");
     $("#explanationPanel").classList.add("open");
     renderExplanation(state.explanations[state.current]);
   } catch (error) {

@@ -56,11 +56,13 @@ button { cursor: pointer; }
 
 .workspace {
   display: grid;
-  grid-template-columns: 250px minmax(480px, 1fr) minmax(340px, 38vw);
+  grid-template-columns: 250px minmax(480px, 1fr) 0;
   height: calc(100vh - 68px);
   transition: grid-template-columns .2s ease;
 }
-.workspace.navigator-collapsed { grid-template-columns: 0 minmax(560px, 1fr) minmax(340px, 38vw); }
+.workspace.explanation-open { grid-template-columns: 250px minmax(480px, 1fr) minmax(340px, 38vw); }
+.workspace.navigator-collapsed { grid-template-columns: 0 minmax(560px, 1fr) 0; }
+.workspace.navigator-collapsed.explanation-open { grid-template-columns: 0 minmax(560px, 1fr) minmax(340px, 38vw); }
 .navigator {
   background: var(--surface);
   border-right: 1px solid var(--line);
@@ -141,7 +143,8 @@ button { cursor: pointer; }
 .question-actions { align-items: center; border-top: 1px solid var(--line); display: flex; justify-content: space-between; padding-top: 18px; }
 .save-state { color: var(--muted); font-size: 12px; }
 
-.explanation-panel { background: var(--surface); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; }
+.explanation-panel { background: var(--surface); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.workspace:not(.explanation-open) .explanation-panel { border-left: 0; opacity: 0; pointer-events: none; }
 .explanation-heading { align-items: center; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; min-height: 60px; padding: 10px 18px; }
 .explanation-heading > div { display: flex; flex-direction: column; gap: 3px; }
 .panel-close { visibility: hidden; }
@@ -200,10 +203,17 @@ textarea:focus { border-color: var(--accent); outline: 2px solid var(--accent-so
 
 @media (max-width: 1150px) {
   .workspace { grid-template-columns: 220px minmax(420px, 1fr); }
-  .workspace.navigator-collapsed { grid-template-columns: 0 minmax(520px, 1fr); }
+  .workspace.navigator-collapsed,
+  .workspace.explanation-open,
+  .workspace.navigator-collapsed.explanation-open { grid-template-columns: 0 minmax(520px, 1fr); }
+  .workspace:not(.navigator-collapsed) { grid-template-columns: 220px minmax(420px, 1fr); }
   .explanation-panel {
+    border-left: 1px solid var(--line);
     box-shadow: var(--shadow);
     height: calc(100vh - 68px);
+    opacity: 1;
+    overflow-y: auto;
+    pointer-events: auto;
     position: fixed;
     right: 0;
     top: 68px;

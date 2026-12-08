@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>重庆市考行测练习</title>
-  <link rel="stylesheet" href="/static/styles.css?v=20261207-2">
+  <link rel="stylesheet" href="/static/styles.css?v=20261208-1">
 </head>
 <body>
   <header class="topbar">
@@ -43,7 +43,7 @@
         </div>
         <div class="question-tools">
           <button class="flag-button" id="flagButton" aria-pressed="false">标记</button>
-          <button class="secondary-button" id="explanationButton">查看答案解析</button>
+          <button class="secondary-button" id="explanationButton" aria-controls="explanationPanel" aria-expanded="false">查看答案解析</button>
         </div>
       </div>
 
@@ -59,7 +59,7 @@
       </div>
     </main>
 
-    <aside class="explanation-panel" id="explanationPanel">
+    <aside class="explanation-panel" id="explanationPanel" aria-hidden="true">
       <div class="explanation-heading">
         <div>
           <strong>答案解析</strong>
@@ -87,6 +87,6 @@
     </form>
   </dialog>
 
-  <script src="/static/app.js?v=20261207-2" defer></script>
+  <script src="/static/app.js?v=20261208-1" defer></script>
 </body>
 </html>
