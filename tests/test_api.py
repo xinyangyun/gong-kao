@@ -1,7 +1,11 @@
 import unittest
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from app import main
 from app.main import app
 
 
@@ -13,13 +17,15 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers["cache-control"], "no-store")
         self.assertIn("查看答案解析", response.text)
-        self.assertIn("app.js?v=20261208-1", response.text)
+        self.assertIn("app.js?v=20261208-2", response.text)
         self.assertIn('id="explanationPanel" aria-hidden="true"', response.text)
         self.assertIn('id="explanationButton" aria-controls="explanationPanel" aria-expanded="false"', response.text)
         self.assertIn('id="workspace"', response.text)
         self.assertIn('id="menuButton"', response.text)
         self.assertIn("原卷对比", response.text)
+        self.assertIn('href="/admin"', response.text)
         self.assertIn('href="/paper.pdf" target="_blank"', response.text)
+        self.assertIn('id="totalQuestions"', response.text)
         self.assertNotIn("答案管理", response.text)
 
     def test_returns_single_question_explanation(self):
@@ -39,6 +45,52 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.headers["content-type"], "application/pdf")
         self.assertEqual(response.headers["content-disposition"], "inline")
         self.assertTrue(response.content.startswith(b"%PDF"))
+
+    def test_admin_page_and_exam_list(self):
+        with TestClient(app) as client:
+            page = client.get("/admin")
+            exams = client.get("/api/exams")
+
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("导入考试", page.text)
+        self.assertIn('id="uploadForm"', page.text)
+        self.assertIn('id="examRows"', page.text)
+        self.assertIn("进入考试", (main.ROOT / "static" / "admin.js").read_text(encoding="utf-8"))
+        self.assertIn("window.confirm", (main.ROOT / "static" / "admin.js").read_text(encoding="utf-8"))
+        self.assertEqual(exams.status_code, 200)
+        self.assertTrue(any(exam["id"] == "default" for exam in exams.json()))
+
+    def test_answer_progress_is_isolated_by_exam_id(self):
+        with tempfile.TemporaryDirectory() as temp_dir, patch.object(main, "DB", Path(temp_dir) / "test.db"):
+            main.init_db()
+            with main.connect() as conn:
+                conn.execute("INSERT INTO exams (id, name, question_count, explanation_count, created_at) VALUES ('other', '另一场考试', 1, 1, '2026-01-01')")
+                conn.execute("INSERT INTO questions (exam_id, number, data) VALUES ('other', 1, '{\"number\":1,\"section\":\"测试\",\"stem\":\"题目\",\"options\":[]}')")
+                conn.execute("INSERT INTO explanations (exam_id, number, data) VALUES ('other', 1, '{\"number\":1,\"answer\":\"A\",\"explanation\":\"解析\"}')")
+                conn.execute("INSERT INTO session (exam_id, remaining_seconds) VALUES ('other', 7200)")
+            with TestClient(app) as client:
+                saved = client.put("/api/answers/1?exam_id=other", json={"choice": "B"})
+                other_progress = client.get("/api/progress?exam_id=other").json()
+                default_progress = client.get("/api/progress?exam_id=default").json()
+
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(other_progress["answers"], {"1": "B"})
+        self.assertEqual(default_progress["answers"], {})
+
+    def test_exam_delete_removes_exam_but_protects_default(self):
+        with tempfile.TemporaryDirectory() as temp_dir, patch.object(main, "DB", Path(temp_dir) / "test.db"):
+            main.init_db()
+            with main.connect() as conn:
+                conn.execute("INSERT INTO exams (id, name, question_count, explanation_count, created_at) VALUES ('remove-me', '待删除考试', 0, 0, '2026-01-01')")
+                conn.execute("INSERT INTO session (exam_id, remaining_seconds) VALUES ('remove-me', 7200)")
+            with TestClient(app) as client:
+                blocked = client.delete("/api/exams/default")
+                deleted = client.delete("/api/exams/remove-me")
+                exams = client.get("/api/exams").json()
+
+        self.assertEqual(blocked.status_code, 409)
+        self.assertEqual(deleted.status_code, 200)
+        self.assertNotIn("remove-me", {exam["id"] for exam in exams})
 
 
 if __name__ == "__main__":

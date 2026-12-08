@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>考试题库管理</title>
+  <link rel="stylesheet" href="/static/admin.css?v=20261208-3">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">行测题库 <span>管理后台</span></a>
+    <a class="back-link" href="/">返回刷题</a>
+  </header>
+  <main class="page">
+    <section class="page-heading">
+      <div><h1>考试题库</h1><p>上传试卷与答案解析 PDF，解析后保存为独立考试。</p></div>
+      <div class="count" id="examCount">0 场考试</div>
+    </section>
+    <section class="upload-section" aria-labelledby="uploadTitle">
+      <h2 id="uploadTitle">导入考试</h2>
+      <form id="uploadForm">
+        <div class="file-grid">
+          <label class="file-field">
+            <span>试卷 PDF</span>
+            <input type="file" name="paper_pdf" accept="application/pdf,.pdf" required>
+            <small class="file-name">选择试卷文件</small>
+          </label>
+          <label class="file-field">
+            <span>答案及解析 PDF</span>
+            <input type="file" name="answers_pdf" accept="application/pdf,.pdf" required>
+            <small class="file-name">选择答案解析文件</small>
+          </label>
+        </div>
+        <div class="form-footer">
+          <span id="uploadStatus" role="status"></span>
+          <button class="primary-button" id="uploadButton" type="submit">解析并保存</button>
+        </div>
+      </form>
+    </section>
+    <section class="list-section" aria-labelledby="listTitle">
+      <h2 id="listTitle">已导入考试</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>考试名称</th><th>题目</th><th>答案解析</th><th>考试 ID</th><th>导入时间</th><th>操作</th></tr></thead>
+          <tbody id="examRows"><tr><td class="empty" colspan="5">正在加载…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script src="/static/admin.js?v=20261208-3" defer></script>
+</body>
+</html>

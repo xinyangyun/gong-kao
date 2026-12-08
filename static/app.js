@@ -1,5 +1,7 @@
+const examId = new URLSearchParams(window.location.search).get("exam_id") || "default";
+const currentQuestionKey = "currentQuestion:" + examId;
 const state = {
-  questions: [], current: Number(localStorage.getItem("currentQuestion") || 1),
+  examId, questions: [], current: Number(localStorage.getItem(currentQuestionKey) || 1), examName: "",
   answers: {}, flags: new Set(), remaining: 7200, grading: null, timerId: null,
   explanations: {}, explanationVisible: false,
   navigatorCollapsed: localStorage.getItem("navigatorCollapsed") === "true"
@@ -8,7 +10,9 @@ const $ = (selector) => document.querySelector(selector);
 const desktopNavigator = window.matchMedia("(min-width: 761px)");
 
 async function api(path, options = {}) {
-  const response = await fetch(path, {headers: {"Content-Type": "application/json"}, ...options});
+  const url = new URL(path, window.location.origin);
+  url.searchParams.set("exam_id", state.examId);
+  const response = await fetch(url, {headers: {"Content-Type": "application/json"}, ...options});
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     throw new Error(body.detail || "请求失败");
@@ -107,21 +111,21 @@ function renderNavigatorState() {
     button.classList.toggle("answered", Boolean(state.answers[number]));
     button.classList.toggle("flagged", state.flags.has(number));
     button.classList.remove("correct", "wrong");
-    if (state.grading?.[number]) button.classList.add(state.grading[number].is_correct ? "correct" : "wrong");
+    if (state.grading && state.grading[number]) button.classList.add(state.grading[number].is_correct ? "correct" : "wrong");
   });
   $("#answeredCount").textContent = Object.values(state.answers).filter(Boolean).length;
 }
 
 function showQuestion(number) {
-  state.current = Math.max(1, Math.min(120, number));
-  localStorage.setItem("currentQuestion", state.current);
+  state.current = Math.max(1, Math.min(state.questions.length, number));
+  localStorage.setItem(currentQuestionKey, state.current);
   const question = state.questions[state.current - 1];
   $("#sectionName").textContent = question.section;
   $("#questionNumber").textContent = `第 ${question.number} 题`;
   $("#questionStem").textContent = question.stem || "请选择你认为正确的答案。";
   hideExplanation();
   $("#previousButton").disabled = state.current === 1;
-  $("#nextButton").textContent = state.current === 120 ? "交卷" : "下一题";
+  $("#nextButton").textContent = state.current === state.questions.length ? "交卷" : "下一题";
   renderOptions(question);
   const flagged = state.flags.has(state.current);
   $("#flagButton").classList.toggle("active", flagged);
@@ -252,11 +256,17 @@ function escapeHtml(value) {
 
 async function init() {
   try {
-    const [questions, progress] = await Promise.all([api("/api/questions"), api("/api/progress")]);
+    const [questions, progress, exams] = await Promise.all([api("/api/questions"), api("/api/progress"), api("/api/exams")]);
+    const exam = exams.find((item) => item.id === state.examId);
+    if (!exam) throw new Error("考试不存在或已删除");
     state.questions = questions;
+    state.examName = exam.name;
+    $("#examSubtitle").textContent = exam.name + " · " + questions.length + " 题";
+    $("#totalQuestions").textContent = questions.length;
+    document.title = exam.name + " - 行测练习";
     state.answers = progress.answers || {};
     state.flags = new Set(progress.flags || []);
-    state.remaining = progress.session?.remaining_seconds ?? 7200;
+    state.remaining = progress.session && progress.session.remaining_seconds != null ? progress.session.remaining_seconds : 7200;
     buildNavigator();
     showQuestion(state.current);
     renderTimer();
@@ -267,7 +277,7 @@ async function init() {
 }
 
 $("#previousButton").addEventListener("click", () => showQuestion(state.current - 1));
-$("#nextButton").addEventListener("click", () => state.current === 120 ? grade() : showQuestion(state.current + 1));
+$("#nextButton").addEventListener("click", () => state.current === state.questions.length ? grade() : showQuestion(state.current + 1));
 $("#flagButton").addEventListener("click", toggleFlag);
 $("#explanationButton").addEventListener("click", toggleExplanation);
 $("#closeExplanationButton").addEventListener("click", hideExplanation);

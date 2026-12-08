@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 
 from app.importer import extract_questions
 
@@ -32,6 +33,17 @@ class ImporterTests(unittest.TestCase):
             text = " ".join(option["text"] for option in self.questions[number - 1]["options"])
             self.assertNotIn("部分", text)
             self.assertNotRegex(text, r"材料[一二三四五六七八九十]+：")
+
+    def test_finds_questions_when_the_paper_has_one_instruction_page(self):
+        paper = Path.home() / "Downloads" / "2024年重庆省公务员行测考试真题.pdf"
+        if not paper.exists():
+            self.skipTest("Local 2024 sample PDF is unavailable")
+        questions = extract_questions(paper)
+        self.assertEqual(len(questions), 120)
+        self.assertEqual(questions[0]["page"], 2)
+        self.assertEqual(questions[0]["section"], "常识判断")
+        self.assertEqual(questions[20]["section"], "言语理解与表达")
+        self.assertEqual(questions[60]["section"], "数量关系")
 
 
 if __name__ == "__main__":
