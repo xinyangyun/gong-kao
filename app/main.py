@@ -95,6 +95,10 @@ class MaterialDocument(BaseModel):
     content: str
 
 
+class MaterialDelete(BaseModel):
+    path: str
+
+
 @app.get("/")
 def home():
     return FileResponse(ROOT / "static" / "index.html", headers={"Cache-Control": "no-store"})
@@ -182,6 +186,32 @@ def create_material_file(body: MaterialLocation):
     except FileExistsError as error:
         raise HTTPException(409, "同名文件或文件夹已存在") from error
     return {"path": target.relative_to(MATERIALS_ROOT.resolve()).as_posix(), "type": "file"}
+
+
+@app.delete("/api/materials/entry")
+def delete_material_entry(body: MaterialDelete):
+    parts = [part for part in body.path.split("/") if part]
+    if not parts or "\\" in body.path or any(part in {".", ".."} for part in parts):
+        raise HTTPException(400, "不能删除根目录或无效路径")
+    root = MATERIALS_ROOT.resolve()
+    candidate = root / Path(*parts)
+    current = root
+    for part in parts:
+        current = current / part
+        if current.is_symlink():
+            raise HTTPException(400, "不支持删除符号链接")
+    target = _material_path(body.path)
+    if target == root:
+        raise HTTPException(400, "不能删除根目录")
+    if not target.exists():
+        raise HTTPException(404, "资料不存在")
+    if target.is_dir():
+        shutil.rmtree(target)
+    elif target.is_file() and target.suffix.lower() == ".md":
+        target.unlink()
+    else:
+        raise HTTPException(400, "仅支持删除 Markdown 文件或文件夹")
+    return {"deleted": True, "path": candidate.relative_to(root).as_posix()}
 
 
 @app.get("/api/materials/document")

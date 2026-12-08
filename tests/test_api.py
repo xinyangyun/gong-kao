@@ -74,6 +74,9 @@ class ApiTests(unittest.TestCase):
 
         self.assertEqual(page.status_code, 200)
         self.assertIn("复习资料", page.text)
+        self.assertIn('id="editSaveButton"', page.text)
+        self.assertIn("编辑", page.text)
+        self.assertNotIn('class="editor-grid"', page.text)
         self.assertEqual(folder.status_code, 200)
         self.assertEqual(duplicate_folder.status_code, 409)
         self.assertEqual(created.status_code, 200)
@@ -82,6 +85,29 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(document.json()["content"], "# 重点\n\n复习内容")
         self.assertEqual(tree.json()[0]["children"][0]["path"], "政治理论/重点整理.md")
         self.assertEqual(traversal.status_code, 400)
+
+    def test_materials_delete_file_and_folder_and_reject_unsafe_paths(self):
+        with tempfile.TemporaryDirectory() as temp_dir, patch.object(main, "MATERIALS_ROOT", Path(temp_dir) / "materials"):
+            with TestClient(app) as client:
+                folder = client.post("/api/materials/folders", json={"path": "", "name": "政治理论"}).json()["path"]
+                file_path = client.post("/api/materials/files", json={"path": folder, "name": "重点整理"}).json()["path"]
+                root_delete = client.request("DELETE", "/api/materials/entry", json={"path": ""})
+                traversal_delete = client.request("DELETE", "/api/materials/entry", json={"path": "../outside.md"})
+                deleted_file = client.request("DELETE", "/api/materials/entry", json={"path": file_path})
+                missing_file = client.get("/api/materials/document", params={"path": file_path})
+                recreated = client.post("/api/materials/files", json={"path": folder, "name": "重点整理"}).json()["path"]
+                deleted_folder = client.request("DELETE", "/api/materials/entry", json={"path": folder})
+                tree = client.get("/api/materials/tree")
+                folder_exists = (Path(temp_dir) / "materials" / folder).exists()
+
+        self.assertEqual(root_delete.status_code, 400)
+        self.assertEqual(traversal_delete.status_code, 400)
+        self.assertEqual(deleted_file.status_code, 200)
+        self.assertEqual(deleted_file.json(), {"deleted": True, "path": file_path})
+        self.assertEqual(missing_file.status_code, 404)
+        self.assertEqual(deleted_folder.status_code, 200)
+        self.assertFalse(folder_exists)
+        self.assertEqual(tree.json(), [])
 
     def test_answer_progress_is_isolated_by_exam_id(self):
         with tempfile.TemporaryDirectory() as temp_dir, patch.object(main, "DB", Path(temp_dir) / "test.db"):

@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = {path: "", selectedPath: "", dirty: false};
+const state = {path: "", selectedPath: "", dirty: false, mode: "preview", expandedPaths: new Set()};
 const fence = String.fromCharCode(96).repeat(3);
 
 async function api(path, options = {}) {
@@ -84,8 +84,17 @@ function renderMarkdown(markdown) {
 
 function setDirty(dirty) {
   state.dirty = dirty;
-  $("#saveButton").disabled = !state.selectedPath || !dirty;
+  $("#editSaveButton").disabled = !state.selectedPath;
   $("#saveStatus").textContent = dirty ? "有未保存的修改" : "";
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  const area = $(".document-area");
+  area.classList.toggle("editing", mode === "edit");
+  area.classList.toggle("previewing", mode === "preview");
+  $("#editSaveButton").textContent = mode === "edit" ? "保存" : "编辑";
+  $("#markdownEditor").disabled = mode !== "edit";
 }
 
 function setFolder(path) {
@@ -95,6 +104,8 @@ function setFolder(path) {
 
 function buildTree(entries, container, depth = 0) {
   entries.forEach((entry) => {
+    const item = document.createElement("div");
+    item.className = "tree-item";
     const row = document.createElement("button");
     row.type = "button";
     row.className = "tree-row";
@@ -104,22 +115,37 @@ function buildTree(entries, container, depth = 0) {
     if (entry.path === state.selectedPath) row.classList.add("active");
     const marker = document.createElement("span");
     marker.className = "tree-marker";
-    marker.textContent = entry.type === "folder" ? "▸" : "·";
+    const isExpanded = entry.type === "folder" && state.expandedPaths.has(entry.path);
+    marker.textContent = entry.type === "folder" ? (isExpanded ? "▾" : "▸") : "·";
     const label = document.createElement("span");
+    label.className = "tree-label";
     label.textContent = entry.name;
     row.append(marker, label);
-    container.appendChild(row);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "tree-delete";
+    remove.textContent = "删除";
+    remove.title = "删除" + (entry.type === "folder" ? "文件夹" : "文件") + "：" + entry.name;
+    remove.setAttribute("aria-label", remove.title);
+    remove.addEventListener("click", (event) => {
+      event.stopPropagation();
+      deleteEntry(entry);
+    });
+    item.append(row, remove);
+    container.appendChild(item);
     if (entry.type === "folder") {
       const children = document.createElement("div");
       children.className = "tree-children";
-      children.hidden = true;
+      children.hidden = !isExpanded;
       buildTree(entry.children, children, depth + 1);
       row.addEventListener("click", () => {
         children.hidden = !children.hidden;
         marker.textContent = children.hidden ? "▸" : "▾";
+        if (children.hidden) state.expandedPaths.delete(entry.path);
+        else state.expandedPaths.add(entry.path);
         setFolder(entry.path);
       });
-      container.appendChild(children);
+      item.appendChild(children);
     } else {
       row.addEventListener("click", () => openDocument(entry.path));
     }
@@ -145,12 +171,47 @@ async function openDocument(path) {
   try {
     const document = await api("/api/materials/document?path=" + encodeURIComponent(path));
     state.selectedPath = document.path;
-    setFolder(document.path.includes("/") ? document.path.slice(0, document.path.lastIndexOf("/")) : "");
+    const parts = document.path.split("/");
+    parts.pop();
+    let parentPath = "";
+    parts.forEach((part) => {
+      parentPath = parentPath ? parentPath + "/" + part : part;
+      state.expandedPaths.add(parentPath);
+    });
+    setFolder(parts.join("/"));
     $("#documentName").textContent = document.path;
-    $("#markdownEditor").disabled = false;
     $("#markdownEditor").value = document.content;
     renderMarkdown(document.content);
     setDirty(false);
+    setMode("preview");
+    await loadTree();
+  } catch (error) {
+    window.alert(error.message);
+  }
+}
+
+async function deleteEntry(entry) {
+  const kind = entry.type === "folder" ? "文件夹" : "文件";
+  const consequence = entry.type === "folder" ? "，其中包含的所有资料也会一并删除" : "";
+  if (!window.confirm(`确定删除${kind}“${entry.name}”${consequence}吗？此操作无法撤销。`)) return;
+  const removesSelection = state.selectedPath === entry.path || (entry.type === "folder" && state.selectedPath.startsWith(entry.path + "/"));
+  if (state.dirty && removesSelection && !window.confirm("当前文档有未保存的修改，删除后这些修改也会丢失。继续删除吗？")) return;
+  try {
+    await api("/api/materials/entry", {
+      method: "DELETE",
+      body: JSON.stringify({path: entry.path})
+    });
+    if (removesSelection) {
+      state.selectedPath = "";
+      $("#documentName").textContent = "未选择资料";
+      $("#markdownEditor").value = "";
+      renderMarkdown("");
+      setDirty(false);
+      setMode("preview");
+    }
+    if (state.path === entry.path || (entry.type === "folder" && state.path.startsWith(entry.path + "/"))) {
+      setFolder(entry.path.includes("/") ? entry.path.slice(0, entry.path.lastIndexOf("/")) : "");
+    }
     await loadTree();
   } catch (error) {
     window.alert(error.message);
@@ -162,20 +223,28 @@ $("#markdownEditor").addEventListener("input", (event) => {
   setDirty(true);
 });
 
-$("#saveButton").addEventListener("click", async () => {
+$("#editSaveButton").addEventListener("click", async () => {
   if (!state.selectedPath) return;
-  const button = $("#saveButton");
+  if (state.mode === "preview") {
+    setMode("edit");
+    $("#markdownEditor").focus();
+    return;
+  }
+  const button = $("#editSaveButton");
   button.disabled = true;
   try {
+    const content = $("#markdownEditor").value;
     await api("/api/materials/document", {
       method: "PUT",
-      body: JSON.stringify({path: state.selectedPath, content: $("#markdownEditor").value})
+      body: JSON.stringify({path: state.selectedPath, content})
     });
+    renderMarkdown(content);
     setDirty(false);
     $("#saveStatus").textContent = "已保存";
+    setMode("preview");
   } catch (error) {
     $("#saveStatus").textContent = error.message;
-    $("#saveButton").disabled = false;
+    button.disabled = false;
   }
 });
 
@@ -209,6 +278,7 @@ $("#newFileButton").addEventListener("click", async () => {
 });
 
 renderMarkdown("");
+setMode("preview");
 loadTree().catch((error) => {
   $("#materialsTree").textContent = error.message;
 });
