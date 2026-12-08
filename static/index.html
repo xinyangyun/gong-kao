@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>重庆市考行测练习</title>
-  <link rel="stylesheet" href="/static/styles.css?v=20261208-2">
+  <link rel="stylesheet" href="/static/styles.css?v=20261208-3">
 </head>
 <body>
   <header class="topbar">
@@ -29,6 +29,10 @@
         <strong>答题卡</strong>
         <button class="icon-button mobile-only" id="closeMenuButton" aria-label="关闭题目导航">×</button>
       </div>
+      <section class="recent-materials" id="recentMaterialsSection" aria-labelledby="recentMaterialsHeading" hidden>
+        <div class="section-title" id="recentMaterialsHeading">最近浏览</div>
+        <nav class="recent-material-list" id="recentMaterialsList" aria-label="最近浏览的复习资料"></nav>
+      </section>
       <div class="legend">
         <span><i class="dot answered-dot"></i>已答</span>
         <span><i class="dot flagged-dot"></i>标记</span>
@@ -89,6 +93,6 @@
     </form>
   </dialog>
 
-  <script src="/static/app.js?v=20261208-2" defer></script>
+  <script src="/static/app.js?v=20261208-3" defer></script>
 </body>
 </html>

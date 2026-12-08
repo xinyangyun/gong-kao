@@ -1,5 +1,6 @@
 const examId = new URLSearchParams(window.location.search).get("exam_id") || "default";
 const currentQuestionKey = "currentQuestion:" + examId;
+const recentMaterialsKey = "recentMaterials";
 const state = {
   examId, questions: [], current: Number(localStorage.getItem(currentQuestionKey) || 1), examName: "",
   answers: {}, flags: new Set(), remaining: 7200, grading: null, timerId: null,
@@ -8,6 +9,26 @@ const state = {
 };
 const $ = (selector) => document.querySelector(selector);
 const desktopNavigator = window.matchMedia("(min-width: 761px)");
+
+function renderRecentMaterials() {
+  const section = $("#recentMaterialsSection");
+  const list = $("#recentMaterialsList");
+  let items = [];
+  try {
+    const stored = JSON.parse(localStorage.getItem(recentMaterialsKey) || "[]");
+    if (Array.isArray(stored)) items = stored.filter((item) => item && typeof item.path === "string" && item.path);
+  } catch {}
+  list.replaceChildren();
+  items.slice(0, 3).forEach((item) => {
+    const link = document.createElement("a");
+    link.className = "recent-material-link";
+    link.href = "/materials?open=" + encodeURIComponent(item.path);
+    link.textContent = item.path;
+    link.title = item.path;
+    list.appendChild(link);
+  });
+  section.hidden = items.length === 0;
+}
 
 async function api(path, options = {}) {
   const url = new URL(path, window.location.origin);
@@ -267,6 +288,7 @@ async function init() {
     state.answers = progress.answers || {};
     state.flags = new Set(progress.flags || []);
     state.remaining = progress.session && progress.session.remaining_seconds != null ? progress.session.remaining_seconds : 7200;
+    renderRecentMaterials();
     buildNavigator();
     showQuestion(state.current);
     renderTimer();

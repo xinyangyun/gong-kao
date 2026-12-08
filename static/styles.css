@@ -79,6 +79,11 @@ button { cursor: pointer; }
 }
 .legend { color: var(--muted); display: flex; font-size: 12px; gap: 14px; margin: 14px 0 20px; }
 .legend span { align-items: center; display: flex; gap: 5px; }
+.recent-materials { border-bottom: 1px solid var(--line); margin: 14px 0 16px; padding-bottom: 14px; }
+.recent-materials[hidden] { display: none; }
+.recent-material-list { display: grid; gap: 2px; }
+.recent-material-link { border-radius: 4px; color: var(--ink); display: block; font-size: 12px; line-height: 1.45; overflow: hidden; padding: 6px 7px; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.recent-material-link:hover, .recent-material-link:focus-visible { background: #f1f4f1; color: var(--accent); outline: none; }
 .dot { border-radius: 50%; display: inline-block; height: 8px; width: 8px; }
 .answered-dot { background: var(--accent); }
 .flagged-dot { background: var(--amber); }

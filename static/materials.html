@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>复习资料</title>
   <link rel="stylesheet" href="/static/admin.css?v=20261208-4">
-  <link rel="stylesheet" href="/static/materials.css?v=20261208-3">
+  <link rel="stylesheet" href="/static/materials.css?v=20261208-6">
 </head>
 <body class="materials-page">
   <header class="topbar">
@@ -41,6 +41,11 @@
         <button class="primary-button" id="editSaveButton" type="button" disabled>编辑</button>
       </div>
       <div class="document-content">
+        <section class="materials-empty-state" id="materialsEmptyState" aria-labelledby="materialsRecentHeading">
+          <h2 id="materialsRecentHeading">最近浏览</h2>
+          <nav class="materials-recent-list" id="materialsRecentList" aria-label="最近浏览的复习资料"></nav>
+          <p class="materials-recent-empty" id="materialsRecentEmpty">还没有最近浏览的资料</p>
+        </section>
         <div class="editor-pane">
           <label class="pane-label" for="markdownEditor">Markdown</label>
           <textarea id="markdownEditor" spellcheck="false" placeholder="从左侧打开或新建一个 Markdown 文件" disabled></textarea>
@@ -52,6 +57,6 @@
       </div>
     </section>
   </main>
-  <script src="/static/materials.js?v=20261208-4" defer></script>
+  <script src="/static/materials.js?v=20261208-6" defer></script>
 </body>
 </html>

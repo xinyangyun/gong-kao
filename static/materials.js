@@ -1,5 +1,6 @@
 const $ = (selector) => document.querySelector(selector);
 const state = {path: "", selectedPath: "", dirty: false, mode: "preview", expandedPaths: new Set()};
+const recentMaterialsKey = "recentMaterials";
 const fence = String.fromCharCode(96).repeat(3);
 
 async function api(path, options = {}) {
@@ -97,6 +98,26 @@ function setMode(mode) {
   $("#markdownEditor").disabled = mode !== "edit";
 }
 
+function renderRecentMaterials() {
+  const list = $("#materialsRecentList");
+  let recent = [];
+  try {
+    const stored = JSON.parse(localStorage.getItem(recentMaterialsKey) || "[]");
+    if (Array.isArray(stored)) recent = stored.filter((item) => item && typeof item.path === "string" && item.path).slice(0, 3);
+  } catch {}
+  list.replaceChildren();
+  recent.forEach((item) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "materials-recent-link";
+    button.textContent = item.path;
+    button.title = item.path;
+    button.addEventListener("click", () => openDocument(item.path));
+    list.appendChild(button);
+  });
+  $("#materialsRecentEmpty").hidden = recent.length > 0;
+}
+
 function setFolder(path) {
   state.path = path;
   $("#currentFolder").textContent = path ? "/ " + path : "/ 根目录";
@@ -171,6 +192,14 @@ async function openDocument(path) {
   try {
     const document = await api("/api/materials/document?path=" + encodeURIComponent(path));
     state.selectedPath = document.path;
+    $(".document-area").classList.add("has-document");
+    try {
+      const stored = JSON.parse(localStorage.getItem(recentMaterialsKey) || "[]");
+      const recent = Array.isArray(stored) ? stored.filter((item) => item && item.path !== document.path) : [];
+      recent.unshift({path: document.path});
+      localStorage.setItem(recentMaterialsKey, JSON.stringify(recent.slice(0, 3)));
+    } catch {}
+    renderRecentMaterials();
     const parts = document.path.split("/");
     parts.pop();
     let parentPath = "";
@@ -201,14 +230,24 @@ async function deleteEntry(entry) {
       method: "DELETE",
       body: JSON.stringify({path: entry.path})
     });
+    try {
+      const stored = JSON.parse(localStorage.getItem(recentMaterialsKey) || "[]");
+      const recent = Array.isArray(stored) ? stored.filter((item) => {
+        if (!item || typeof item.path !== "string") return false;
+        return item.path !== entry.path && !(entry.type === "folder" && item.path.startsWith(entry.path + "/"));
+      }) : [];
+      localStorage.setItem(recentMaterialsKey, JSON.stringify(recent));
+    } catch {}
     if (removesSelection) {
       state.selectedPath = "";
+      $(".document-area").classList.remove("has-document");
       $("#documentName").textContent = "未选择资料";
       $("#markdownEditor").value = "";
       renderMarkdown("");
       setDirty(false);
       setMode("preview");
     }
+    renderRecentMaterials();
     if (state.path === entry.path || (entry.type === "folder" && state.path.startsWith(entry.path + "/"))) {
       setFolder(entry.path.includes("/") ? entry.path.slice(0, entry.path.lastIndexOf("/")) : "");
     }
@@ -279,6 +318,10 @@ $("#newFileButton").addEventListener("click", async () => {
 
 renderMarkdown("");
 setMode("preview");
-loadTree().catch((error) => {
+renderRecentMaterials();
+loadTree().then(() => {
+  const path = new URLSearchParams(window.location.search).get("open");
+  if (path) return openDocument(path);
+}).catch((error) => {
   $("#materialsTree").textContent = error.message;
 });
