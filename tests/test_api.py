@@ -56,6 +56,8 @@ class ApiTests(unittest.TestCase):
         self.assertIn("导入考试", page.text)
         self.assertIn('id="uploadForm"', page.text)
         self.assertIn('id="examRows"', page.text)
+        self.assertNotIn('class="brand" href="/"', page.text)
+        self.assertNotIn('class="back-link" href="/"', page.text)
         self.assertIn("进入考试", (main.ROOT / "static" / "admin.js").read_text(encoding="utf-8"))
         self.assertIn("window.confirm", (main.ROOT / "static" / "admin.js").read_text(encoding="utf-8"))
         self.assertEqual(exams.status_code, 200)
