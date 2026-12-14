@@ -52,7 +52,7 @@ function renderMarkdown(markdown) {
     }
     const heading = line.match(/^(#{1,6})\s+(.+)$/);
     const unordered = line.match(/^\s*[-*+]\s+(.+)$/);
-    const ordered = line.match(/^\s*\d+\.\s+(.+)$/);
+    const ordered = line.match(/^\s*(\d+)\.\s+(.+)$/);
     if (heading) {
       closeList();
       const level = heading[1].length;
@@ -64,7 +64,9 @@ function renderMarkdown(markdown) {
         listType = nextType;
         output.push("<" + listType + ">");
       }
-      output.push("<li>" + renderInline((unordered || ordered)[1]) + "</li>");
+      const itemText = unordered ? unordered[1] : ordered[2];
+      const itemValue = ordered ? ' value="' + ordered[1] + '"' : "";
+      output.push("<li" + itemValue + ">" + renderInline(itemText) + "</li>");
     } else if (/^\s*>\s?/.test(line)) {
       closeList();
       output.push("<blockquote>" + renderInline(line.replace(/^\s*>\s?/, "")) + "</blockquote>");
